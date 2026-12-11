@@ -18,7 +18,7 @@ const DATE_PRESETS: { id: DatePreset; label: string; short: string }[] = [
 ];
 
 const TITLES: Record<SheetKey, string> = {
-  date: 'Date range (disclosure date)', countries: 'Country', industries: 'Industry',
+  date: 'Date range (disclosure date)', countries: 'Affected country', industries: 'Industry',
   classifications: 'Incident classification', vectors: 'Attack vector', statuses: 'Investigation status',
 };
 const CHIP: Record<ListKey, string> = {
@@ -31,9 +31,8 @@ export function FilterBar({ filters, onChange, all, shown }: {
   const [sheet, setSheet] = useState<SheetKey | null>(null);
 
   // Only offer values present in the data, so a filter can't lead to a guaranteed empty result.
-  const present = <T extends string>(get: (i: Incident) => T) => new Set(all.map(get));
-  const countries = [...present((i) => i.country)].map((c) => ({ value: c, label: countryName(c) })).sort((a, b) => a.label.localeCompare(b.label));
-  const vectorsPresent = present((i) => i.initialAccessVector);
+  const countries = [...new Set(all.flatMap((i) => i.countries))].map((c) => ({ value: c, label: countryName(c) })).sort((a, b) => a.label.localeCompare(b.label));
+  const vectorsPresent = new Set(all.map((i) => i.initialAccessVector));
   const options: Record<ListKey, Option[]> = {
     countries,
     industries: INDUSTRIES.map((i) => ({ value: i.id, label: i.label, color: i.color })),
@@ -57,13 +56,13 @@ export function FilterBar({ filters, onChange, all, shown }: {
     <>
       <div className="filterbar">
         <div className="chips" role="toolbar" aria-label="Global filters">
-          <button type="button" className={`fchip${filters.datePreset !== DEFAULT_FILTERS.datePreset ? ' on' : ''}`} onClick={() => setSheet('date')}>{dateText}</button>
+          <button type="button" className={`fchip${filters.datePreset !== DEFAULT_FILTERS.datePreset ? ' on' : ''}`} onClick={() => setSheet('date')}><span>{dateText}</span></button>
           {(Object.keys(CHIP) as ListKey[]).map((k) => (
-            <button type="button" key={k} className={`fchip${(filters[k] as string[]).length ? ' on' : ''}`} onClick={() => setSheet(k)}>{chipText(k)}</button>
+            <button type="button" key={k} className={`fchip${(filters[k] as string[]).length ? ' on' : ''}`} onClick={() => setSheet(k)}><span>{chipText(k)}</span></button>
           ))}
         </div>
         <div className="filter-status">
-          <span><b>{shown}</b> of {all.length} incidents</span>
+          <span><b>{shown}</b> of {all.length} reported incidents</span>
           {active > 0 && <button type="button" className="link" onClick={() => onChange(DEFAULT_FILTERS)}>Reset filters ({active})</button>}
         </div>
       </div>

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { BottomNav, VIEWS, type ViewId } from './components/BottomNav';
 import { FilterBar } from './components/FilterBar';
 import { incidentRepository } from './data/repository';
-import type { Incident } from './data/types';
+import type { Incident, IncidentGroup } from './data/types';
+import { GroupContext, buildGroupIndex } from './lib/groups';
 import { DEFAULT_FILTERS, applyFilters, resolveRange, type Filters } from './lib/filters';
 import { fmtDate } from './lib/format';
 import { dateSpan } from './lib/stats';
@@ -19,12 +20,17 @@ const viewFromHash = (): ViewId => {
 
 export function App() {
   const [all, setAll] = useState<Incident[] | null>(null);
+  const [groups, setGroups] = useState<IncidentGroup[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [view, setView] = useState<ViewId>(viewFromHash);
   const asAt = incidentRepository.asAt();
 
-  useEffect(() => { incidentRepository.list().then(setAll).catch((e) => setError(String(e))); }, []);
+  useEffect(() => {
+    Promise.all([incidentRepository.list(), incidentRepository.listGroups()])
+      .then(([incidents, g]) => { setAll(incidents); setGroups(g); })
+      .catch((e) => setError(String(e)));
+  }, []);
   useEffect(() => {
     const onHash = () => setView(viewFromHash());
     window.addEventListener('hashchange', onHash);
@@ -35,9 +41,11 @@ export function App() {
 
   const filtered = useMemo(() => (all ? applyFilters(all, filters, asAt) : []), [all, filters, asAt]);
   const span = useMemo(() => dateSpan(all ?? [], resolveRange(filters, asAt), asAt), [all, filters, asAt]);
+  const groupIndex = useMemo(() => buildGroupIndex(groups, all ?? []), [groups, all]);
   const props = { incidents: filtered, span };
 
   return (
+    <GroupContext.Provider value={groupIndex}>
     <div className="app">
       <div className="top">
         <header className="appbar">
@@ -56,10 +64,11 @@ export function App() {
         {all && view === 'attack' && <AttackIntel {...props} />}
         {all && view === 'impact' && <Impact {...props} />}
         {incidentRepository.isDemo && (
-          <p className="disclaimer">All organisations, threat actors, vulnerability identifiers, figures and source links in this demonstration are synthetic. None describe real incidents.</p>
+          <p className="disclaimer">All organisations, threat actors, vulnerability identifiers, figures and source links in this demonstration are synthetic. None describe real incidents. Counts describe reported incidents in this dataset, not actual attack prevalence.</p>
         )}
       </main>
       <BottomNav view={view} onChange={go} />
     </div>
+    </GroupContext.Provider>
   );
 }

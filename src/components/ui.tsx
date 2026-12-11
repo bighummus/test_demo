@@ -1,15 +1,22 @@
 import type { ReactNode } from 'react';
 import type { Classification, IndustryId } from '../data/types';
 import { classification, industry } from '../data/taxonomy';
+import { SMALL_SAMPLE } from '../lib/stats';
 
-export function Panel({ title, note, children, action }: { title: string; note?: string; children: ReactNode; action?: ReactNode }) {
+/** Card with a title. Pass `n` to show the sample size and a small-sample caution. */
+export function Panel({ title, note, children, n, unit = 'incidents' }: {
+  title: string; note?: ReactNode; children: ReactNode; n?: number; unit?: string;
+}) {
   return (
     <section className="panel">
       <header className="panel-head">
         <h2>{title}</h2>
-        {action}
+        {n !== undefined && <span className="panel-n" title={`Sample size: ${n} ${unit}`}>n = {n}</span>}
       </header>
       {note && <p className="panel-note">{note}</p>}
+      {n !== undefined && n > 0 && n < SMALL_SAMPLE && (
+        <p className="caution">Small sample ({n} {unit}). Treat as indicative only.</p>
+      )}
       {children}
     </section>
   );
@@ -33,7 +40,7 @@ export function Unknown({ label = 'Unknown' }: { label?: string }) {
 export function ClassBadge({ id }: { id: Classification }) {
   const c = classification(id);
   return (
-    <span className={`badge badge-${id}`} title={c.label}>
+    <span className="badge" title={c.label}>
       <i style={{ background: c.color }} />{c.short}
     </span>
   );

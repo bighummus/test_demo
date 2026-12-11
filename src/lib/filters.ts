@@ -35,7 +35,7 @@ const has = <T,>(list: T[], v: T) => list.length === 0 || list.includes(v);
 export function applyFilters(incidents: Incident[], f: Filters, asAt: string): Incident[] {
   const { from, to } = resolveRange(f, asAt);
   return incidents.filter((i) =>
-    has(f.countries, i.country) &&
+    (f.countries.length === 0 || i.countries.some((c) => f.countries.includes(c))) &&
     has(f.industries, i.industry) &&
     has(f.classifications, i.classification) &&
     has(f.vectors, i.initialAccessVector) &&

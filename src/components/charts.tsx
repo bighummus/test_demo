@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type PointerEvent, type ReactNode } from 'react';
 import { Legend } from './ui';
 
 const NEUTRAL = '#5d6b80';
@@ -66,32 +66,42 @@ export function SegmentBar({ segments, label }: { segments: Segment[]; label?: s
 
 export interface Column { key: string; label: string; title: string; values: number[] }
 
-/** Stacked columns over time. Tap or hover a column to read its values in the line above. */
-export function StackedColumns({ columns, series, height = 132 }: {
-  columns: Column[]; series: { label: string; color: string }[]; height?: number;
+/**
+ * Stacked columns over time. Tap, drag or hover across the chart to read a column's values
+ * in the line above. A table of the same numbers is one tap away.
+ */
+export function StackedColumns({ columns, series, unit, height = 132 }: {
+  columns: Column[]; series: { label: string; color: string }[]; unit: string; height?: number;
 }) {
   const [active, setActive] = useState<number | null>(null);
+  const [table, setTable] = useState(false);
   const totals = columns.map((c) => c.values.reduce((a, b) => a + b, 0));
   const peak = Math.max(1, ...totals);
   const top = niceMax(peak);
-  const labelEvery = Math.ceil(columns.length / 6);
+  const labelEvery = Math.ceil(columns.length / 5);
   const shown = active !== null && columns[active] ? columns[active] : null;
+  // Columns can be narrower than a fingertip, so the whole plot is one touch surface.
+  const scrub = (e: PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const idx = Math.floor(((e.clientX - r.left) / r.width) * columns.length);
+    setActive(Math.max(0, Math.min(columns.length - 1, idx)));
+  };
   return (
     <div className="cols-wrap">
       <div className="cols-readout" aria-live="polite">
         {shown
-          ? <><b>{shown.title}</b> {series.map((s, i) => `${s.label} ${shown.values[i]}`).join(' · ')}</>
-          : <>Tap a bar for detail · peak {peak} per {columns.length && columns[0].title.startsWith('Week') ? 'week' : 'day'}</>}
+          ? <><b>{shown.title} {totals[active!]} reported.</b> {series.map((s, i) => `${s.label} ${shown.values[i]}`).join(' · ')}</>
+          : <>Tap or drag across the chart for detail. Peak {peak} per {unit}.</>}
       </div>
-      <div className="cols" style={{ height }} onMouseLeave={() => setActive(null)}>
+      <div className="cols" style={{ height }}>
         <div className="cols-grid" aria-hidden="true">
           {[top, top / 2, 0].map((t) => <span key={t}><em>{Number.isInteger(t) ? t : ''}</em></span>)}
         </div>
-        <div className="cols-bars">
+        <div className="cols-bars" onPointerDown={scrub} onPointerMove={scrub}>
           {columns.map((c, idx) => (
             <button type="button" key={c.key} className={`col${active === idx ? ' active' : ''}`}
-              aria-label={`${c.title}: ${series.map((s, i) => `${s.label} ${c.values[i]}`).join(', ')}`}
-              onMouseEnter={() => setActive(idx)} onFocus={() => setActive(idx)} onClick={() => setActive(idx)}>
+              aria-label={`${c.title} ${series.map((s, i) => `${s.label} ${c.values[i]}`).join(', ')}`}
+              onFocus={() => setActive(idx)}>
               <span className="col-stack">
                 {c.values.map((v, i) => v > 0 && (
                   <span key={i} style={{ height: `${(v / top) * 100}%`, background: series[i].color }} />
@@ -105,6 +115,19 @@ export function StackedColumns({ columns, series, height = 132 }: {
         {columns.map((c, idx) => <span key={c.key}>{idx % labelEvery === 0 ? c.label : ''}</span>)}
       </div>
       <Legend items={series} />
+      <button type="button" className="ghost table-toggle" aria-expanded={table} onClick={() => setTable(!table)}>{table ? 'Hide table' : 'Show as table'}</button>
+      {table && (
+        <div className="table-scroll">
+          <table>
+            <thead><tr><th>{unit === 'week' ? 'Week of' : 'Day'}</th>{series.map((s) => <th key={s.label}>{s.label}</th>)}<th>Total</th></tr></thead>
+            <tbody>
+              {columns.map((c, idx) => (
+                <tr key={c.key}><th>{c.label}</th>{c.values.map((v, i) => <td key={i}>{v}</td>)}<td>{totals[idx]}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

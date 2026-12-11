@@ -1,4 +1,4 @@
-import type { Incident } from '../data/types';
+import type { Incident, IndustryId } from '../data/types';
 import { ATTACK_TYPES, VECTORS, industry } from '../data/taxonomy';
 import { addDays, daysBetween } from './format';
 
@@ -48,7 +48,10 @@ export function halves(list: Incident[], span: { from: string; to: string }): [I
 
 export interface Trend { label: string; group: string; earlier: number; later: number }
 
-/** Categories with the largest increase from the earlier to the later half of the window. */
+/**
+ * Categories with the largest increase in reported incidents from the earlier to the later
+ * half of the window. This measures public reporting in the dataset, not attack prevalence.
+ */
 export function risingTrends(list: Incident[], span: { from: string; to: string }, opts: { industries: boolean }): Trend[] {
   const [early, late] = halves(list, span);
   const dims: { group: string; key: (i: Incident) => string | null; label: (k: string) => string }[] = [
@@ -58,13 +61,13 @@ export function risingTrends(list: Incident[], span: { from: string; to: string 
     { group: 'Pattern', key: (i) => (i.identityCompromise ? 'Identity compromise' : null), label: (k) => k },
     { group: 'Pattern', key: (i) => (i.aiRelated ? 'AI-related incidents' : null), label: (k) => k },
   ];
-  if (opts.industries) dims.push({ group: 'Industry', key: (i) => i.industry, label: (k) => industry(k as never).label });
+  if (opts.industries) dims.push({ group: 'Industry', key: (i) => i.industry, label: (k) => industry(k as IndustryId).label });
   const out: Trend[] = [];
   for (const d of dims) {
     const e = new Map(countBy(early, d.key).map((c) => [c.key, c.count]));
     for (const c of countBy(late, d.key)) {
       const earlier = e.get(c.key) ?? 0;
-      if (c.count >= 2 && c.count > earlier) out.push({ label: d.label(c.key), group: d.group, earlier, later: c.count });
+      if (c.count >= 3 && c.count > earlier) out.push({ label: d.label(c.key), group: d.group, earlier, later: c.count });
     }
   }
   const seen = new Set<string>();
@@ -74,12 +77,8 @@ export function risingTrends(list: Incident[], span: { from: string; to: string 
     .slice(0, 5);
 }
 
-/** Ranking used for "significant incidents". Higher is more significant. */
-export function significance(i: Incident) {
-  const lvl = { high: 2, low: 1, none: 0, unknown: 0 };
-  return (i.classification === 'confirmed' ? 3 : i.classification === 'suspected' ? 1 : 2) +
-    lvl[i.impact.confidentiality] + lvl[i.impact.integrity] + lvl[i.impact.availability] +
-    Math.log10((i.affectedIndividuals ?? 0) + 1) +
-    Math.log10((i.downtimeHours ?? 0) + 1) +
-    Math.log10((i.financialImpactUsd ?? 0) + 1) / 3;
-}
+/** Small samples get a caution in the UI and no percentages. */
+export const SMALL_SAMPLE = 15;
+
+export const primaryOrg = (i: Incident) => i.organisations[0];
+export const uniqueCountries = (list: Incident[]) => new Set(list.flatMap((i) => i.countries));
