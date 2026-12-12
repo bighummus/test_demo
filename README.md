@@ -11,6 +11,10 @@ npm run build         # production build in dist/
 npm run build:single  # one self-contained dist-single/index.html
 ```
 
+## Hosting
+
+Vercel builds and hosts the site from this repository. `vercel.json` holds the settings: install with `npm ci`, build with `npm run build`, serve the `dist/` folder. Every push to `main` redeploys the live site; other branches get a preview link.
+
 ## Structure
 
 - `src/data/types.ts`: the `Incident` record every view reads. `null` means unknown / not disclosed.
